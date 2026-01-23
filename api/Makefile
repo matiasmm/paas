@@ -20,7 +20,7 @@ clean:
 
 # Run the application
 run:
-	$(GOCMD) run main.go
+	$(GOCMD) run .
 
 # Run tests
 test:

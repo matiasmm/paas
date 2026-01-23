@@ -1,5 +1,42 @@
 basePath: /api
 definitions:
+  kubernetes.ErrorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  kubernetes.KubectlRequest:
+    properties:
+      args:
+        items:
+          type: string
+        type: array
+      command:
+        example: get pods
+        type: string
+      flags:
+        additionalProperties:
+          type: string
+        type: object
+      namespace:
+        example: default
+        type: string
+    required:
+    - command
+    type: object
+  kubernetes.KubectlResponse:
+    properties:
+      command:
+        type: string
+      error:
+        type: string
+      executed_at:
+        type: string
+      exit_code:
+        type: integer
+      output:
+        type: string
+    type: object
   main.ErrorResponse:
     properties:
       error:
@@ -31,13 +68,670 @@ definitions:
       username:
         type: string
     type: object
-host: localhost:6001
+  projects.Container:
+    properties:
+      created_at:
+        type: string
+      deployment_status:
+        type: string
+      docker_repository:
+        type: string
+      id:
+        type: integer
+      image:
+        type: string
+      name:
+        type: string
+      port:
+        type: integer
+      project_id:
+        type: integer
+      status:
+        type: string
+      tag:
+        type: string
+      target_server:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  projects.ContainerEnvVar:
+    properties:
+      container_id:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: integer
+      key:
+        type: string
+      value:
+        type: string
+    type: object
+  projects.ContainerWithEnvVars:
+    properties:
+      created_at:
+        type: string
+      deployment_status:
+        type: string
+      docker_repository:
+        type: string
+      env_vars:
+        items:
+          $ref: '#/definitions/projects.ContainerEnvVar'
+        type: array
+      id:
+        type: integer
+      image:
+        type: string
+      name:
+        type: string
+      port:
+        type: integer
+      project_id:
+        type: integer
+      status:
+        type: string
+      tag:
+        type: string
+      target_server:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  projects.CreateContainerRequest:
+    properties:
+      docker_repository:
+        example: docker.io
+        type: string
+      env_vars:
+        items:
+          $ref: '#/definitions/projects.EnvVarRequest'
+        type: array
+      image:
+        example: nginx
+        type: string
+      name:
+        example: web-server
+        type: string
+      port:
+        example: 80
+        type: integer
+      tag:
+        example: latest
+        type: string
+      target_server:
+        example: server-1
+        type: string
+    required:
+    - docker_repository
+    - image
+    - name
+    type: object
+  projects.CreateProjectRequest:
+    properties:
+      description:
+        example: My awesome project
+        type: string
+      env_vars:
+        items:
+          $ref: '#/definitions/projects.EnvVarRequest'
+        type: array
+      name:
+        example: my-project
+        type: string
+    required:
+    - name
+    type: object
+  projects.DeployContainerRequest:
+    properties:
+      target_server:
+        example: server-1
+        type: string
+    required:
+    - target_server
+    type: object
+  projects.EnvVarRequest:
+    properties:
+      key:
+        example: DATABASE_URL
+        type: string
+      value:
+        example: postgres://localhost:5432/db
+        type: string
+    required:
+    - key
+    - value
+    type: object
+  projects.Project:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  projects.ProjectDetail:
+    properties:
+      containers:
+        items:
+          $ref: '#/definitions/projects.ContainerWithEnvVars'
+        type: array
+      created_at:
+        type: string
+      description:
+        type: string
+      env_vars:
+        items:
+          $ref: '#/definitions/projects.ProjectEnvVar'
+        type: array
+      id:
+        type: integer
+      name:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  projects.ProjectEnvVar:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      key:
+        type: string
+      project_id:
+        type: integer
+      value:
+        type: string
+    type: object
+  projects.ProjectWithEnvVars:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      env_vars:
+        items:
+          $ref: '#/definitions/projects.ProjectEnvVar'
+        type: array
+      id:
+        type: integer
+      name:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  projects.UpdateContainerRequest:
+    properties:
+      docker_repository:
+        example: docker.io
+        type: string
+      image:
+        example: nginx
+        type: string
+      name:
+        example: web-server
+        type: string
+      port:
+        example: 80
+        type: integer
+      tag:
+        example: latest
+        type: string
+      target_server:
+        example: server-1
+        type: string
+    type: object
+  projects.UpdateProjectRequest:
+    properties:
+      description:
+        example: My awesome project
+        type: string
+      name:
+        example: my-project
+        type: string
+    type: object
+host: localhost:9001
 info:
   contact: {}
-  description: A REST API with JWT authentication
-  title: Authentication API
+  description: A Platform-as-a-Service REST API with JWT authentication, project management,
+    and Docker container deployment
+  title: PaaS Platform API
   version: "1.0"
 paths:
+  /cluster-info:
+    get:
+      description: Get basic information about the Kubernetes cluster
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/kubernetes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/kubernetes.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get Kubernetes cluster info
+      tags:
+      - kubernetes
+  /containers/{containerId}:
+    delete:
+      description: Delete a container
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a container
+      tags:
+      - containers
+    get:
+      description: Get a container by ID with environment variables
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/projects.ContainerWithEnvVars'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a container by ID
+      tags:
+      - containers
+    put:
+      consumes:
+      - application/json
+      description: Update a container's details
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      - description: Container details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.UpdateContainerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/projects.Container'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update a container
+      tags:
+      - containers
+  /containers/{containerId}/deploy:
+    post:
+      consumes:
+      - application/json
+      description: Deploy a container to a target server using Docker
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      - description: Deployment details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.DeployContainerRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Deploy a container
+      tags:
+      - containers
+  /containers/{containerId}/env-vars:
+    get:
+      description: Get all environment variables for a container
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/projects.ContainerEnvVar'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get container environment variables
+      tags:
+      - containers
+    post:
+      consumes:
+      - application/json
+      description: Add a new environment variable to a container
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      - description: Environment variable
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.EnvVarRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/projects.ContainerEnvVar'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add environment variable to container
+      tags:
+      - containers
+  /containers/{containerId}/env-vars/{envId}:
+    delete:
+      description: Delete an environment variable from a container
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      - description: Env Var ID
+        in: path
+        name: envId
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete container environment variable
+      tags:
+      - containers
+    put:
+      consumes:
+      - application/json
+      description: Update an environment variable for a container
+      parameters:
+      - description: Container ID
+        in: path
+        name: containerId
+        required: true
+        type: integer
+      - description: Env Var ID
+        in: path
+        name: envId
+        required: true
+        type: integer
+      - description: Environment variable
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.EnvVarRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/projects.ContainerEnvVar'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update container environment variable
+      tags:
+      - containers
+  /kubectl:
+    post:
+      consumes:
+      - application/json
+      description: Execute a kubectl command and return the output
+      parameters:
+      - description: Kubectl command request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/kubernetes.KubectlRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/kubernetes.KubectlResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/kubernetes.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/kubernetes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/kubernetes.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Execute kubectl command
+      tags:
+      - kubernetes
   /login:
     post:
       consumes:
@@ -68,6 +762,29 @@ paths:
       summary: Login
       tags:
       - auth
+  /namespaces:
+    get:
+      description: Get all namespaces in the cluster
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/kubernetes.KubectlResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/kubernetes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/kubernetes.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List namespaces
+      tags:
+      - kubernetes
   /profile:
     get:
       description: Get current user profile information
@@ -88,6 +805,474 @@ paths:
       summary: Get Profile
       tags:
       - user
+  /projects:
+    get:
+      description: Get all projects for the authenticated user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/projects.Project'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get all projects
+      tags:
+      - projects
+    post:
+      consumes:
+      - application/json
+      description: Create a new project with optional environment variables
+      parameters:
+      - description: Project details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.CreateProjectRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/projects.ProjectWithEnvVars'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a new project
+      tags:
+      - projects
+  /projects/{id}:
+    delete:
+      description: Delete a project and all its containers
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a project
+      tags:
+      - projects
+    get:
+      description: Get a project by ID with full details including containers and
+        environment variables
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/projects.ProjectDetail'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a project by ID
+      tags:
+      - projects
+    put:
+      consumes:
+      - application/json
+      description: Update a project's details
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Project details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.UpdateProjectRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/projects.Project'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update a project
+      tags:
+      - projects
+  /projects/{id}/containers:
+    get:
+      description: Get all containers for a specific project
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/projects.ContainerWithEnvVars'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get containers for a project
+      tags:
+      - containers
+    post:
+      consumes:
+      - application/json
+      description: Create a new container in a project with optional environment variables
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Container details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.CreateContainerRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/projects.ContainerWithEnvVars'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a new container
+      tags:
+      - containers
+  /projects/{id}/env-vars:
+    get:
+      description: Get all environment variables for a project
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/projects.ProjectEnvVar'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get project environment variables
+      tags:
+      - projects
+    post:
+      consumes:
+      - application/json
+      description: Add a new environment variable to a project
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Environment variable
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.EnvVarRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/projects.ProjectEnvVar'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add environment variable to project
+      tags:
+      - projects
+  /projects/{id}/env-vars/{envId}:
+    delete:
+      description: Delete an environment variable from a project
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Env Var ID
+        in: path
+        name: envId
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete project environment variable
+      tags:
+      - projects
+    put:
+      consumes:
+      - application/json
+      description: Update an environment variable for a project
+      parameters:
+      - description: Project ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Env Var ID
+        in: path
+        name: envId
+        required: true
+        type: integer
+      - description: Environment variable
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/projects.EnvVarRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/projects.ProjectEnvVar'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update project environment variable
+      tags:
+      - projects
   /protected:
     get:
       description: Get protected data (requires authentication)

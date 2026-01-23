@@ -17,12 +17,14 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	_ "api/docs"
+	"api/internal/kubernetes"
+	"api/internal/projects"
 )
 
-// @title Authentication API
+// @title PaaS Platform API
 // @version 1.0
-// @description A REST API with JWT authentication
-// @host localhost:6001
+// @description A Platform-as-a-Service REST API with JWT authentication, project management, and Docker container deployment
+// @host localhost:9001
 // @BasePath /api
 // @securityDefinitions.apikey BearerAuth
 // @in header
@@ -62,6 +64,21 @@ func main() {
 
 	initDatabase()
 
+	// Initialize projects database schema
+	if err := projects.InitDatabase(db); err != nil {
+		log.Fatal("Failed to initialize projects database:", err)
+	}
+
+	// Initialize Kubernetes components
+	kubernetesRepo := kubernetes.NewRepository()
+	kubernetesService := kubernetes.NewService(kubernetesRepo)
+	kubernetesHandler := kubernetes.NewHandler(kubernetesService)
+
+	// Initialize Projects components
+	projectsRepo := projects.NewRepository(db)
+	projectsService := projects.NewService(projectsRepo)
+	projectsHandler := projects.NewHandler(projectsService)
+
 	r := gin.Default()
 
 	r.Use(corsMiddleware())
@@ -71,12 +88,44 @@ func main() {
 	api := r.Group("/api")
 	{
 		api.POST("/login", loginHandler)
-		
+
 		protected := api.Group("/")
 		protected.Use(authMiddleware())
 		{
 			protected.GET("/profile", profileHandler)
 			protected.GET("/protected", protectedHandler)
+
+			// Kubernetes endpoints
+			protected.POST("/kubectl", kubernetesHandler.KubectlHandler)
+			protected.GET("/cluster-info", kubernetesHandler.ClusterInfoHandler)
+			protected.GET("/namespaces", kubernetesHandler.NamespacesHandler)
+
+			// Projects endpoints
+			protected.POST("/projects", projectsHandler.CreateProject)
+			protected.GET("/projects", projectsHandler.GetProjects)
+			protected.GET("/projects/:id", projectsHandler.GetProject)
+			protected.PUT("/projects/:id", projectsHandler.UpdateProject)
+			protected.DELETE("/projects/:id", projectsHandler.DeleteProject)
+
+			// Project environment variables endpoints
+			protected.POST("/projects/:id/env-vars", projectsHandler.AddProjectEnvVar)
+			protected.GET("/projects/:id/env-vars", projectsHandler.GetProjectEnvVars)
+			protected.PUT("/projects/:id/env-vars/:envId", projectsHandler.UpdateProjectEnvVar)
+			protected.DELETE("/projects/:id/env-vars/:envId", projectsHandler.DeleteProjectEnvVar)
+
+			// Container endpoints
+			protected.POST("/projects/:id/containers", projectsHandler.CreateContainer)
+			protected.GET("/projects/:id/containers", projectsHandler.GetContainers)
+			protected.GET("/containers/:containerId", projectsHandler.GetContainer)
+			protected.PUT("/containers/:containerId", projectsHandler.UpdateContainer)
+			protected.DELETE("/containers/:containerId", projectsHandler.DeleteContainer)
+			protected.POST("/containers/:containerId/deploy", projectsHandler.DeployContainer)
+
+			// Container environment variables endpoints
+			protected.POST("/containers/:containerId/env-vars", projectsHandler.AddContainerEnvVar)
+			protected.GET("/containers/:containerId/env-vars", projectsHandler.GetContainerEnvVars)
+			protected.PUT("/containers/:containerId/env-vars/:envId", projectsHandler.UpdateContainerEnvVar)
+			protected.DELETE("/containers/:containerId/env-vars/:envId", projectsHandler.DeleteContainerEnvVar)
 		}
 	}
 
